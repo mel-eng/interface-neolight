@@ -752,6 +752,10 @@ async function upsertDeviceStatus(paciente_id, esp_online, estado, conn = null) 
 //     LOCK                 bloquea el control manual
 //     MUTE=<segundos>      silencia el buzzer (0 lo reactiva)
 //     BEEP                 hace sonar el buzzer una vez (prueba técnica)
+//     VOL=<0-100>          volumen del buzzer (se guarda en la lámpara)
+//     MELODIA              toca "Estrellita" para probar el volumen
+//     LUZTEST=<0-100>      prueba de la matriz desde Diagnóstico (solo en reposo, 2 min)
+//     MANUAL=1 | MANUAL=0  habilita/bloquea el control manual desde la interfaz
 
 const commandQueue = [];                 // [{ text, ts }]
 const CMD_TTL_MS      = 8_000;           // un comando viejo es peligroso: se descarta
@@ -781,6 +785,11 @@ function commandToText(command = {}) {
   if (type === 'seguro') return 'SEGURO=1';
   if (type === 'fin') return 'FIN';
   if (type === 'mute') return `MUTE=${Math.max(0, Math.round(Number(command.seconds) || 0))}`;
+  const pct = v => Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
+  if (type === 'vol') return `VOL=${pct(command.value)}`;
+  if (type === 'melodia') return 'MELODIA';
+  if (type === 'luztest') return `LUZTEST=${pct(command.value)}`;
+  if (type === 'manual_remoto') return `MANUAL=${command.on ? 1 : 0}`;
   return null;
 }
 
@@ -791,7 +800,12 @@ function commandToLocalPath(text) {
   if (name === 'MODO')  return `/modo?m=${encodeURIComponent(value)}`;
   if (name === 'MOVER') return `/mover?dir=${encodeURIComponent(value)}`;
   if (name === 'LOCK')  return `/lock`;
-  if (name === 'BEEP' || name === 'FIN')  return `/beep`;
+  if (name === 'BEEP')  return `/beep`;
+  if (name === 'FIN')   return `/fin`;
+  if (name === 'VOL')   return `/vol?v=${encodeURIComponent(value)}`;
+  if (name === 'MELODIA') return `/melodia`;
+  if (name === 'LUZTEST') return `/luztest?v=${encodeURIComponent(value)}`;
+  if (name === 'MANUAL')  return `/manual?on=${encodeURIComponent(value)}`;
   if (name === 'MUTE')  return `/mute?s=${encodeURIComponent(value)}`;
   return null;
 }
@@ -1111,6 +1125,11 @@ function parseTelemetryPayload(body) {
     paciente_id:  toNum(body.paciente_id) || null,
     fw:           body.fw != null ? String(body.fw) : null,
     mov:          boolFromEsp(body.mov) === true,
+    vol:          toNum(body.vol),
+    reset:        typeof body.reset === 'string' ? body.reset.slice(0, 16) : null,
+    fw_slave:     typeof body.fw_slave === 'string' && body.fw_slave ? body.fw_slave.slice(0, 12) : null,
+    luztest:      toNum(body.luztest),
+    manual_remoto: boolFromEsp(body.manual_remoto) === true,
   };
 }
 
@@ -1326,6 +1345,9 @@ app.get(['/api/telemetry/latest', '/api/esp32/latest'], (req, res) => {
       rssi: lastTelemetry.rssi ?? null, red: lastTelemetry.red ?? null,
       visto_hace_s: Math.max(0, Math.round((Date.now() - lastTelemetry.ts) / 1000)),
       acceso_tecnico_s: techSecondsLeft(),
+      fw: lastTelemetry.fw ?? null, fw_slave: lastTelemetry.fw_slave ?? null,
+      reset: lastTelemetry.reset ?? null, vol: lastTelemetry.vol ?? null,
+      luztest: lastTelemetry.luztest ?? 0, manual_remoto: !!lastTelemetry.manual_remoto,
     };
   }
   res.json(payload);
@@ -4127,8 +4149,10 @@ app.post('/api/doctor/patients/:id/height', async (req, res) => {
     await ensurePatientBelongsToDoctor(patientId, doctorId);
     const dir = String(req.body.dir || '').toLowerCase();
     if (!['subir','bajar','izq','der','stop'].includes(dir)) return res.status(400).json({ ok: false, error: 'dir_invalido' });
-    if (dir !== 'stop' && !lastTelemetry?.manual)
-      return res.status(409).json({ ok: false, error: 'requiere_clave_fisica', message: lampErrorMessage('requiere_clave_fisica') });
+    if (dir !== 'stop') {
+      const m = await asegurarManualRemoto();
+      if (!m.sent) return res.status(503).json({ ok: false, error: m.reason, message: lampErrorMessage(m.reason) });
+    }
 
     const result = await sendCommandToESP({ type: 'move', dir });
     await logEvent({ paciente_id: patientId, cuenta_id: doctorId, tipo: 'cambio_altura',
@@ -4282,7 +4306,8 @@ io.use(async (socket, next) => {
 // ¿Puede esta conexión mover la lámpara ahora mismo?
 async function canMoveLamp(auth) {
   if (!espOnline) return 'lampara_sin_conexion';
-  if (!lastTelemetry?.manual) return 'requiere_clave_fisica';
+  // Ya no hace falta la clave física: si el doctor autorizó (o es el doctor / el
+  // superusuario en Diagnóstico), el servidor habilita el manual desde la interfaz.
   if (auth.rol === 'tutor') {
     const [rows] = await pool.execute(
       `SELECT c.manual_habilitado, c.habilitado_hasta
@@ -4294,6 +4319,15 @@ async function canMoveLamp(auth) {
     if (c.habilitado_hasta && new Date(c.habilitado_hasta) < new Date()) return 'autorizacion_vencida';
   }
   return null;
+}
+
+// Si el manual todavía no está activo en la lámpara, se habilita desde la
+// interfaz (MANUAL=1). La lámpara lo apaga sola a los 5 min sin uso.
+async function asegurarManualRemoto() {
+  if (lastTelemetry?.manual) return { sent: true };
+  const r = await sendCommandToESP({ type: 'manual_remoto', on: true });
+  if (r.sent && lastTelemetry) lastTelemetry.manual = true;
+  return r;
 }
 
 io.on('connection', socket => {
@@ -4351,6 +4385,28 @@ io.on('connection', socket => {
     if (!result.sent) socket.emit('lamp:denied', { action: 'beep', reason: result.reason, message: lampErrorMessage(result.reason) });
   });
 
+  // Volumen del buzzer desde Diagnóstico (y prueba con Estrellita).
+  socket.on('lamp:volume', async payload => {
+    if (auth.rol !== 'admin') return;
+    const value = Math.max(0, Math.min(100, Math.round(Number(payload?.value) || 0)));
+    const result = await sendCommandToESP({ type: 'vol', value });
+    if (!result.sent) return socket.emit('lamp:denied', { action: 'volume', reason: result.reason, message: lampErrorMessage(result.reason) });
+    if (lastTelemetry) lastTelemetry.vol = value;
+    if (payload?.test) await sendCommandToESP({ type: 'melodia' });
+  });
+
+  // Prueba de la matriz LED con intensidad libre (0-100 %), solo superusuario.
+  socket.on('lamp:luztest', async payload => {
+    if (auth.rol !== 'admin') return;
+    const value = Math.max(0, Math.min(100, Math.round(Number(payload?.level) || 0)));
+    if (value > 0 && lastTelemetry?.modo && lastTelemetry.modo !== 'reposo') {
+      // primero a reposo: la prueba libre solo funciona sin terapia
+      await sendCommandToESP({ type: 'mode', mode: 'reposo' });
+    }
+    const result = await sendCommandToESP({ type: 'luztest', value });
+    if (!result.sent) socket.emit('lamp:denied', { action: 'luztest', reason: result.reason, message: lampErrorMessage(result.reason) });
+  });
+
   socket.on('lamp:move', async payload => {
     const raw = String(payload?.dir || '').toLowerCase().trim();
     const map = {
@@ -4371,7 +4427,11 @@ io.on('connection', socket => {
         return socket.emit('lamp:denied', { action: 'move', reason: denied, message: messages[denied] || lampErrorMessage(denied) });
       }
     }
-    if (dir !== 'stop') lampMovHasta = Date.now() + 4000;
+    if (dir !== 'stop') {
+      lampMovHasta = Date.now() + 4000;
+      const m = await asegurarManualRemoto();
+      if (!m.sent) return socket.emit('lamp:denied', { action: 'move', reason: m.reason, message: lampErrorMessage(m.reason) });
+    }
     const result = await sendCommandToESP({ type: 'move', dir });
     if (!result.sent) return socket.emit('lamp:denied', { action: 'move', reason: result.reason, message: lampErrorMessage(result.reason) });
     io.emit('lamp:command', { type: 'move', dir });

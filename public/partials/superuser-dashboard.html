@@ -279,6 +279,8 @@
                 <div><span data-icon="check"></span><p><b>Comunicación con esclavo</b><small id="suSlaveConnection">Sin datos</small></p></div>
                 <div><span data-icon="check"></span><p><b>Límites verticales</b><small>Protección configurada</small></p></div>
                 <div><span data-icon="check"></span><p><b>Parada de emergencia</b><small>Disponible durante la prueba</small></p></div>
+                <div><span data-icon="check"></span><p><b>Control manual</b><small id="suManualInfo">Con el modo de prueba activo, los botones habilitan el manual sin la clave física (se apaga solo a los 5 min sin uso).</small></p></div>
+                <div><span data-icon="check"></span><p><b>Versiones y último reinicio</b><small id="suFwInfo">Sin datos</small></p></div>
               </div>
             </article>
           </div>
@@ -290,6 +292,11 @@
               <div class="su-card-head"><div><span class="su-card-kicker">Emisión</span><h3>Prueba de matriz LED</h3></div><span class="su-status-pill neutral" id="suLedStatus">En reposo</span></div>
               <div class="su-led-visual"><div class="su-led-rays" id="suLedRays"></div><div class="su-led-panel"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
               <div class="su-level-buttons" id="suLedLevels"><button type="button" data-led="0">Reposo · 0 %</button><button type="button" data-led="80">Convencional · 80 %</button><button type="button" data-led="100">Intensivo · 100 %</button></div>
+              <div class="su-slider-block">
+                <label for="suLedFree"><b>Intensidad libre</b><span id="suLedFreeTxt">0 %</span></label>
+                <input type="range" id="suLedFree" min="0" max="100" step="5" value="0" disabled>
+                <small class="su-slider-warn">No usar con un paciente en la cuna: prende la matriz sin control de distancia. Solo en reposo y se apaga sola a los 2 minutos.</small>
+              </div>
             </article>
             <article class="su-card">
               <div class="su-card-head"><div><span class="su-card-kicker">Respuesta</span><h3>Lectura durante la prueba</h3></div></div>
@@ -391,6 +398,12 @@
               <div class="su-card-head"><div><span class="su-card-kicker">Salidas auxiliares</span><h3>Alarmas y ventilación</h3></div></div>
               <div class="su-output-tests">
                 <button type="button" data-output-test="buzzer"><span data-icon="volume"></span><p><b>Buzzer</b><small>Hace sonar el buzzer de la lámpara</small></p><em>Probar</em></button>
+              </div>
+              <div class="su-slider-block">
+                <label for="suBuzzerVol"><b>Volumen del buzzer</b><span id="suBuzzerVolTxt">—</span></label>
+                <input type="range" id="suBuzzerVol" min="0" max="100" step="5" value="35" disabled>
+                <small>Mide con un sonómetro (app del celular) a 1 m de la lámpara: la meta es <b>62–72 dB</b>. El volumen queda guardado en la lámpara.</small>
+                <button class="su-button primary" id="suBuzzerTest" type="button" disabled><span data-icon="play"></span>Probar con Estrellita</button>
               </div>
             </article>
           </div>

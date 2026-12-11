@@ -455,6 +455,7 @@ function disableUnsafeControls() {
   qa("[data-move]").forEach(button => button.disabled = !(testMode && isPrimary));
   qa("[data-led]").forEach(button => button.disabled = !(testMode && isPrimary));
   $("suAutomaticLedTest").disabled = !(testMode && isPrimary);
+  ["suLedFree","suBuzzerVol","suBuzzerTest"].forEach(id => { const el = $(id); if (el) el.disabled = !(testMode && isPrimary); });
   const status = $("suActuatorStatus");
   if (status) {
     status.textContent = testMode && isPrimary ? "Modo de prueba" : "Bloqueados";
@@ -474,7 +475,7 @@ function toggleTestMode() {
   button.querySelector("span").innerHTML = icon(testMode ? "unlock" : "lock");
   button.querySelector("b").textContent = testMode ? "Desactivar modo de prueba" : "Activar modo de prueba";
   button.querySelector("small").textContent = testMode ? "Controles habilitados" : "Controles bloqueados";
-  if (!testMode) socketEmitMove("stop");
+  if (!testMode) { socketEmitMove("stop"); apagarLuzLibre(); }
   disableUnsafeControls();
   showToast(testMode ? "Modo de prueba habilitado para NEOLIGHT-01." : "Controles técnicos bloqueados.", testMode ? "success" : "warn");
 }
@@ -807,6 +808,54 @@ async function handleAntifazToggle() {
   showToast(turnOn ? "Supervisión del antifaz activada." : "Supervisión del antifaz desactivada.", turnOn ? "success" : "warn");
 }
 
+// ---------- Volumen del buzzer y matriz con intensidad libre ----------
+let volumenTocado = false;
+
+function enviarVolumen(test) {
+  if (!testMode) { showToast("Activa primero el modo de prueba.", "warn"); return; }
+  const socket = getSocket();
+  if (!socket?.connected) { showToast("Sin conexión con el servidor.", "error"); return; }
+  const value = Number($("suBuzzerVol").value);
+  socket.emit("lamp:volume", { value, test: !!test });
+  addDiagnosticTest(workspace,{equipmentId:workspace.selectedEquipment,type:"buzzer_volumen",level:value,result:"comando_enviado"});
+  showToast(test ? `Volumen ${value} %: debe sonar Estrellita.` : `Volumen guardado: ${value} %.`);
+}
+
+function enviarLuzLibre() {
+  if (!testMode) { showToast("Activa primero el modo de prueba.", "warn"); return; }
+  const socket = getSocket();
+  if (!socket?.connected) { showToast("Sin conexión con el servidor.", "error"); return; }
+  const level = Number($("suLedFree").value);
+  socket.emit("lamp:luztest", { level });
+  qa("[data-led]").forEach(button => button.classList.remove("active"));
+  $("suLedRays").classList.toggle("active", level > 0);
+  $("suLedRays").style.opacity = String(Math.max(.08, level / 100));
+  $("suLedStatus").textContent = level ? `${level} % · prueba libre` : "En reposo";
+  $("suLedStatus").className = `su-status-pill ${level ? "success" : "neutral"}`;
+  addDiagnosticTest(workspace,{equipmentId:workspace.selectedEquipment,type:"matriz_led",level,mode:"prueba_libre",result:"comando_enviado"});
+}
+
+function apagarLuzLibre() {
+  const slider = $("suLedFree");
+  if (!slider || Number(slider.value) === 0) return;
+  slider.value = 0; $("suLedFreeTxt").textContent = "0 %";
+  getSocket()?.emit("lamp:luztest", { level: 0 });
+}
+
+function renderVersiones() {
+  const t = serverState.telemetry || {};
+  const host = $("suFwInfo");
+  if (host) {
+    if (!t.esp32_connected) host.textContent = "Lámpara sin conexión";
+    else {
+      const reinicio = { ENCENDIDO:"encendido normal", BROWNOUT:"BAJÓN DE VOLTAJE (revisar fuente)", WATCHDOG:"se trabó y se reinició solo", SOFTWARE:"reinicio por programa", ERROR:"error del programa", RESET:"botón reset", OTRO:"otro" }[t.reset] || "sin datos";
+      host.textContent = `Maestro ${t.fw || "?"} · Esclavo ${t.fw_slave || "?"} · Último reinicio: ${reinicio}`;
+    }
+  }
+  const vol = $("suBuzzerVol");
+  if (vol && !volumenTocado && t.vol != null) { vol.value = t.vol; $("suBuzzerVolTxt").textContent = `${t.vol} %`; }
+}
+
 function handleOutputTest(kind) {
   if (!testMode) { showToast("Activa el modo de prueba antes de controlar salidas.", "warn"); return; }
   if (kind !== "buzzer") return;
@@ -880,6 +929,11 @@ function bindEvents() {
   $("suTestModeBtn")?.addEventListener("click", toggleTestMode);
   $("suTestAllSensors")?.addEventListener("click", testSensors);
   $("suAutomaticLedTest")?.addEventListener("click", automaticLedTest);
+  $("suBuzzerVol")?.addEventListener("input", event => { volumenTocado = true; $("suBuzzerVolTxt").textContent = `${event.target.value} %`; });
+  $("suBuzzerVol")?.addEventListener("change", () => enviarVolumen(false));
+  $("suBuzzerTest")?.addEventListener("click", () => enviarVolumen(true));
+  $("suLedFree")?.addEventListener("input", event => { $("suLedFreeTxt").textContent = `${event.target.value} %`; });
+  $("suLedFree")?.addEventListener("change", enviarLuzLibre);
   $("suTestCamera")?.addEventListener("click", startCamera);
   $("suAntifazTest")?.addEventListener("click", handleAntifazTest);
   $("suAntifazCalibrate")?.addEventListener("click", handleAntifazCalibrate);
@@ -991,6 +1045,7 @@ function updateSyncStatus() {
   else { host.classList.add("offline"); host.querySelector("span").textContent="Servidor sin respuesta"; }
   const slave = serverState.telemetry?.slave;
   $("suSlaveConnection").textContent = !equipmentOnline ? "Lámpara sin conexión" : slave === true ? "Esclavo conectado" : slave === false ? "Esclavo sin respuesta" : "Sin datos";
+  renderVersiones();
 }
 
 async function loadUsers() {

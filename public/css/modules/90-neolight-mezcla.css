@@ -787,3 +787,12 @@ html body .antro-msg[data-ok="1"]{color:var(--nl-ok)}
 html body .antro-msg[data-ok="0"]{color:#c0392b}
 @media (max-width:560px){html body .antro-btns{grid-template-columns:1fr}}
 html body .su-antifaz-grid .su-antifaz-tipo{grid-column:1/-1}
+
+/* Diagnóstico: volumen del buzzer y matriz con intensidad libre */
+.su-slider-block{display:grid;gap:8px;margin-top:14px;padding:12px;border:1px solid var(--nl-line);border-radius:14px}
+.su-slider-block label{display:flex;justify-content:space-between;align-items:center;font-size:.78rem}
+.su-slider-block label span{font-weight:700;color:var(--nl-accent)}
+.su-slider-block input[type=range]{width:100%;accent-color:var(--nl-accent)}
+.su-slider-block small{font-size:.66rem;color:var(--nl-muted)}
+.su-slider-block .su-slider-warn{color:#b8324f}
+.su-slider-block .su-button{justify-self:start}
