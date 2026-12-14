@@ -796,3 +796,45 @@ html body .su-antifaz-grid .su-antifaz-tipo{grid-column:1/-1}
 .su-slider-block small{font-size:.66rem;color:var(--nl-muted)}
 .su-slider-block .su-slider-warn{color:#b8324f}
 .su-slider-block .su-button{justify-self:start}
+
+/* v36: calibración rápida de la temperatura corporal (tarjeta de la cuna) */
+html body .cuna-temp-cell{position:relative}
+html body .cuna-temp-cell.is-clickable{cursor:pointer;border-radius:14px;transition:background .15s}
+html body .cuna-temp-cell.is-clickable:hover{background:var(--nl-accent-soft,rgba(80,120,255,.08))}
+html body .cuna-temp-cal-btn{display:block;margin-top:6px;padding:3px 10px;border-radius:999px;border:1px solid var(--nl-line);background:transparent;color:var(--nl-accent);font-size:.75rem;font-weight:700;cursor:pointer}
+html body .cuna-cal-modal{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:16px;background:rgba(10,20,40,.45)}
+html body .cuna-cal-modal[hidden]{display:none}
+html body .cuna-cal-box{position:relative;width:min(440px,100%);max-height:92vh;overflow:auto;background:var(--nl-surface,#fff);color:var(--nl-ink,#14213d);border-radius:22px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.25);display:grid;gap:12px}
+html body .cuna-cal-box h3{margin:0;font-size:1.15rem;font-weight:800}
+html body .cuna-cal-x{position:absolute;top:10px;right:14px;border:0;background:transparent;font-size:1.6rem;line-height:1;cursor:pointer;color:inherit}
+html body .cuna-cal-live{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+html body .cuna-cal-live b{font-size:2.4rem;font-weight:800}
+html body .cuna-cal-estado{font-weight:700;font-size:.9rem;padding:4px 10px;border-radius:999px;background:var(--nl-line,#eee)}
+html body .cuna-cal-estado[data-tono="ok"]{background:var(--nl-ok-soft,#dff5e6);color:var(--nl-ok,#1b7a3d)}
+html body .cuna-cal-estado[data-tono="espera"]{background:#fff4d6;color:#8a5a00}
+html body .cuna-cal-estado[data-tono="mal"]{background:#fde2e2;color:#a12020}
+html body .cuna-cal-pasos{margin:0;padding-left:20px;font-size:.88rem;line-height:1.45}
+html body .cuna-cal-input{display:grid;gap:4px;font-size:.85rem;font-weight:700}
+html body .cuna-cal-input input{font-size:1.2rem;padding:10px 12px;border-radius:12px;border:1px solid var(--nl-line,#ccc)}
+html body .cuna-cal-acciones{display:flex;gap:8px;flex-wrap:wrap}
+html body .cuna-cal-acciones .cuna-save{flex:1}
+html body .cuna-cal-sec{padding:8px 12px;border-radius:12px;border:1px solid var(--nl-line,#ccc);background:transparent;color:inherit;cursor:pointer;font-weight:600}
+html body .cuna-cal-msg{margin:0;font-weight:700;min-height:1.2em}
+html body .cuna-cal-msg[data-ok="1"]{color:var(--nl-ok,#1b7a3d)}
+html body .cuna-cal-msg[data-ok="0"]{color:#a12020}
+html body .cuna-cal-info{opacity:.7}
+
+/* v37: asignar la lámpara a este paciente (panel del tutor) */
+html body .lampara-asig-card{background:var(--nl-surface)!important;border:1px solid var(--nl-line)!important;border-radius:22px!important;padding:14px 16px!important;margin:0 0 14px!important;display:flex!important;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+html body .lampara-asig-card[data-mia="1"]{border-color:#7fc8a0!important;background:#eefaf3!important}
+html body .lampara-asig-txt{display:grid;gap:2px}
+html body .lampara-asig-txt b{font-weight:800;color:var(--nl-ink)}
+html body .lampara-asig-txt small{font-weight:600;color:#666}
+html body .lampara-asig-card[data-mia="1"] .lampara-asig-txt small{color:#1b7a3d}
+html body .lampara-asig-btn{background:#d93636;color:#fff;border:0;border-radius:12px;padding:10px 14px;font-weight:800;cursor:pointer;box-shadow:0 4px 12px rgba(217,54,54,.25)}
+html body .lampara-asig-btn:hover{background:#c22b2b}
+html body .lampara-asig-btn:disabled{opacity:.6;cursor:wait}
+html body .lampara-asig-msg{flex-basis:100%;margin:0;font-weight:700;font-size:.85rem;min-height:0}
+html body .lampara-asig-msg:empty{display:none}
+html body .lampara-asig-msg[data-ok="1"]{color:#1b7a3d}
+html body .lampara-asig-msg[data-ok="0"]{color:#a12020}

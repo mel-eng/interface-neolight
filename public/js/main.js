@@ -56,6 +56,7 @@ export async function enterFromSession(data) {
   import("./antifaz.js").then(({ initAntifaz }) => initAntifaz(role)).catch(() => {});
   import("./plan-fin.js").then(({ initPlanFin }) => initPlanFin(role)).catch(() => {});
   import("./cuna.js").then(({ initCuna }) => initCuna(role, { patientId: () => data?.paciente?.id ?? null })).catch(() => {});
+  import("./lampara-asignar.js").then(({ initLamparaAsignar }) => initLamparaAsignar(role, { patientId: () => data?.paciente?.id ?? null })).catch(() => {});
 
 
   if (role === "superuser") {

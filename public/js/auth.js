@@ -464,6 +464,7 @@ export function doLogout(showMsg = false) {
   stopVoice();
   import("./antifaz.js").then(({ stopAntifaz }) => stopAntifaz()).catch(() => {});
   import("./cuna.js").then(({ stopCuna }) => stopCuna()).catch(() => {});
+  import("./lampara-asignar.js").then(({ stopLamparaAsignar }) => stopLamparaAsignar()).catch(() => {});
   state.currentUserId  = null;
   state.currentRole    = null;
   state.currentTutorId = null;

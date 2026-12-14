@@ -3901,6 +3901,37 @@ async function applyLampMode(paciente_id, modo) {
   return result;
 }
 
+// ---------- v37: asignar la lámpara a un paciente (botón en el panel del paciente) ----------
+// La lámpara trabaja para UN paciente. Para pasarla a otro, se toca "Asignar lámpara a este
+// paciente" en su panel. Si el paciente anterior tenía una sesión abierta, se cierra y la luz se apaga.
+app.get('/api/lampara/asignada', (_req, res) => {
+  res.json({ ok: true, paciente_id: activePatientId || null });
+});
+app.post('/api/patients/:id/asignar-lampara', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!(await canAccessPatient(req.auth, id))) return res.status(403).json({ ok: false, message: 'No tienes acceso a este paciente.' });
+    const [[p]] = await pool.execute(`SELECT id, nombre FROM pacientes WHERE id = ? AND estado_registro = 'activo' LIMIT 1`, [id]);
+    if (!p) return res.status(404).json({ ok: false, message: 'Paciente no encontrado.' });
+    if (activePatientId === id) return res.json({ ok: true, paciente_id: id, ya: true, message: 'La lámpara ya está asignada a este paciente.' });
+    const anterior = activePatientId;
+    // el paciente anterior deja de usar la lámpara: se cierra su sesión y se apaga la luz
+    if (isTherapyMode(currentLampMode)) {
+      const r = await sendCommandToESP({ type: 'mode', mode: 'reposo' }).catch(() => ({ sent: false }));
+      if (r.sent) { currentLampMode = 'reposo'; io.emit('lamp:command', { type: 'mode', mode: 'reposo', paciente_id: anterior, motivo: 'lampara_reasignada' }); }
+    }
+    await finishOpenSessions('salida_usuario').catch(() => {});
+    await setActivePatient(id);
+    olvidarTerapiaCerrada(id);
+    inactiveSince = Date.now();
+    io.emit('lampara:asignada', { paciente_id: id, anterior });
+    console.log(`[LAMPARA] Asignada al paciente ${id} (antes: ${anterior ?? '—'}) por ${req.auth.rol} ${req.auth.id}`);
+    const cerrada = await terapiaCerrada(id);
+    res.json({ ok: true, paciente_id: id, terapia_cerrada: cerrada || null,
+      message: cerrada ? 'Lámpara asignada. Ojo: la terapia de este paciente ya está terminada.' : 'Lámpara asignada a este paciente.' });
+  } catch (e) { return sendServerError(res, e, 'ASIGNAR_LAMPARA'); }
+});
+
 const LAMP_ERRORS = {
   lampara_sin_conexion: 'La lámpara no está conectada.',
   requiere_clave_fisica: 'Primero hay que activar el control manual en el equipo: MODE, ARRIBA, ABAJO, MODE.',
